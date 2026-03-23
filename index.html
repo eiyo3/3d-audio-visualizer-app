@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Audio Visualizer Pro</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a0a;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      padding: 20px 24px 14px;
+      text-align: center;
+      width: 100%;
+    }
+    header h1 { font-size: 20px; color: #a78bfa; letter-spacing: 2px; }
+    header p { font-size: 12px; color: #666; margin-top: 4px; }
+
+    /* Pro badge in header */
+    #pro-badge {
+      display: none;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #a78bfa;
+      background: #1e1433;
+      border: 1px solid #7c3aed;
+      border-radius: 20px;
+      padding: 4px 14px;
+      letter-spacing: 1px;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 60vh;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+
+    /* Watermark overlay */
+    #watermark {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      font-size: 11px;
+      color: rgba(167,139,250,0.55);
+      letter-spacing: 1px;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #bottom-panel {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0 40px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 0 24px;
+    }
+
+    .scene-btns, .input-btns {
+      display: flex;
+      gap: 10px;
+    }
+
+    .scene-btn {
+      padding: 10px 20px;
+      background: #1a1a1a;
+      color: #aaa;
+      border: 1px solid #333;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .scene-btn:hover { background: #2a2a2a; }
+    .scene-btn.active { border-color: #7c3aed; color: #a78bfa; }
+
+    .input-btn {
+      padding: 10px 20px;
+      background: #111;
+      color: #aaa;
+      border: 1px solid #222;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .input-btn:hover { background: #1a1a1a; color: white; }
+    .input-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .input-btn:disabled:hover { background: #111; color: #aaa; }
+
+    /* 録画ボタン */
+    .record-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      border-top: 1px solid #1a1a1a;
+      padding-top: 16px;
+    }
+    .record-label {
+      font-size: 11px;
+      color: #444;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    #btn-record {
+      padding: 12px 32px;
+      background: #1a0a0a;
+      color: #f87171;
+      border: 1px solid #7f1d1d;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      transition: all 0.2s;
+      width: 200px;
+      text-align: center;
+    }
+    #btn-record:hover { background: #2a1010; }
+    #btn-record.recording {
+      background: #7f1d1d;
+      color: white;
+      border-color: #ef4444;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    #btn-record:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    #record-hint {
+      font-size: 11px;
+      color: #444;
+      text-align: center;
+    }
+
+    #status {
+      font-size: 12px;
+      color: #555;
+      height: 16px;
+    }
+
+    #file-input { display: none; }
+
+    /* ===== Pro Gate Banner ===== */
+    #pro-gate {
+      width: min(500px, 92vw);
+      background: rgba(17,13,30,0.85);
+      border: 1px solid #7c3aed;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #pro-gate p {
+      font-size: 13px;
+      color: #aaa;
+      text-align: center;
+    }
+    #pro-gate strong { color: #a78bfa; }
+    .gate-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    #btn-upgrade {
+      padding: 11px 24px;
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    #btn-upgrade:hover { background: #6d28d9; }
+    #btn-activate {
+      padding: 11px 24px;
+      background: transparent;
+      color: #a78bfa;
+      border: 1px solid #7c3aed;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    #btn-activate:hover { background: #1e1433; }
+
+    /* License key modal */
+    #license-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    #license-modal.open { display: flex; }
+    .modal-box {
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 16px;
+      padding: 32px;
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-box h3 { font-size: 15px; color: #a78bfa; }
+    .modal-box p { font-size: 13px; color: #777; line-height: 1.6; }
+    #license-input {
+      width: 100%;
+      padding: 10px 14px;
+      background: #0a0a0a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: white;
+      font-size: 13px;
+      font-family: monospace;
+      letter-spacing: 1px;
+    }
+    #license-input:focus { outline: none; border-color: #7c3aed; }
+    #license-error {
+      font-size: 12px;
+      color: #f87171;
+      min-height: 16px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+    #btn-verify {
+      flex: 1;
+      padding: 10px;
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    #btn-verify:hover { background: #6d28d9; }
+    #btn-verify:disabled { opacity: 0.5; cursor: not-allowed; }
+    #btn-close-modal {
+      padding: 10px 16px;
+      background: transparent;
+      color: #666;
+      border: 1px solid #333;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #btn-close-modal:hover { color: #aaa; }
+
+    /* ===== Stripe-required info sections ===== */
+    .info-section {
+      width: 100%;
+      max-width: 700px;
+      padding: 48px 24px;
+      border-top: 1px solid #1a1a1a;
+    }
+    .info-section h2 {
+      font-size: 16px;
+      color: #a78bfa;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .info-section p,
+    .info-section li {
+      font-size: 14px;
+      color: #aaa;
+      line-height: 1.75;
+    }
+    .info-section ul {
+      padding-left: 20px;
+      margin-top: 8px;
+    }
+    .info-section ul li { margin-bottom: 6px; }
+    .info-section a { color: #a78bfa; text-decoration: none; }
+    .info-section a:hover { text-decoration: underline; }
+
+    /* Pricing cards */
+    .pricing-grid {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    .plan-card {
+      flex: 1;
+      min-width: 150px;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .plan-card.featured { border-color: #7c3aed; }
+    .plan-name { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .plan-price { font-size: 28px; font-weight: bold; color: #a78bfa; }
+    .plan-period { font-size: 12px; color: #555; margin: 4px 0 10px; }
+    .plan-note { font-size: 12px; color: #777; }
+    .trial-badge {
+      display: inline-block;
+      background: #1e1433;
+      border: 1px solid #7c3aed;
+      color: #a78bfa;
+      font-size: 12px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-top: 20px;
+    }
+    .cta-btn {
+      display: inline-block;
+      margin-top: 24px;
+      padding: 13px 30px;
+      background: #7c3aed;
+      color: white;
+      border-radius: 10px;
+      font-size: 14px;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    .cta-btn:hover { background: #6d28d9; }
+
+    /* キャンバス下のヒントテキスト */
+    #canvas-overlay {
+      width: 100%;
+      padding: 14px 24px 4px;
+      text-align: center;
+      transition: opacity 0.6s;
+    }
+    #canvas-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #canvas-overlay p {
+      font-size: 16px;
+      color: #a78bfa;
+      font-weight: 600;
+      line-height: 1.6;
+    }
+    #canvas-overlay small {
+      font-size: 12px;
+      color: #555;
+      display: block;
+      margin-top: 4px;
+    }
+
+    /* Prominent mic button override */
+    #btn-mic {
+      padding: 14px 36px;
+      background: linear-gradient(135deg, #7c3aed, #5b21b6);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      box-shadow: 0 0 24px rgba(124,58,237,0.55), 0 4px 14px rgba(0,0,0,0.4);
+      animation: mic-glow 2.2s ease-in-out infinite;
+    }
+    #btn-mic:hover {
+      background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+      box-shadow: 0 0 36px rgba(124,58,237,0.75), 0 4px 18px rgba(0,0,0,0.4);
+      transform: translateY(-2px);
+      color: white;
+    }
+    @keyframes mic-glow {
+      0%, 100% { box-shadow: 0 0 24px rgba(124,58,237,0.55), 0 4px 14px rgba(0,0,0,0.4); }
+      50%       { box-shadow: 0 0 40px rgba(124,58,237,0.85), 0 4px 18px rgba(0,0,0,0.4); }
+    }
+    #btn-mic.active-source {
+      animation: none;
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 0 20px rgba(5,150,105,0.45), 0 4px 12px rgba(0,0,0,0.35);
+    }
+    #btn-mic.active-source:hover { transform: none; }
+
+    #page-spacer { display: none; }
+
+    /* Footer */
+    .site-footer {
+      width: 100%;
+      max-width: 700px;
+      padding: 24px;
+      border-top: 1px solid #1a1a1a;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #444;
+    }
+    .site-footer a { color: #7c3aed; text-decoration: none; }
+    .site-footer a:hover { text-decoration: underline; }
+    .footer-links { display: flex; gap: 20px; flex-wrap: wrap; }
+  </style>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="17ec5107-dda5-4475-9187-0f7c05433086"></script>
+</head>
+<body>
+  <header>
+    <h1>🎵 3D AUDIO VISUALIZER PRO</h1>
+    <p>Visualize your music in real-time 3D</p>
+    <div id="pro-badge">✦ PRO ACTIVATED</div>
+  </header>
+
+  <div id="canvas-wrap">
+    <canvas id="av-canvas" width="500" height="500"></canvas>
+    <div id="watermark">3D Audio Visualizer · Free Plan</div>
+  </div>
+
+  <!-- ヒントテキスト: キャンバスの下に表示 -->
+  <div id="canvas-overlay">
+    <p>🎵 Drop an audio file or click "Use Microphone"</p>
+    <small>↑ demo preview — connect audio to start visualizing</small>
+  </div>
+
+  <!-- 下部固定UIパネル -->
+  <div id="bottom-panel">
+    <!-- Pro Gate Banner -->
+    <div id="pro-gate">
+      <p>🔒 <strong>Video export & watermark removal</strong> are Pro features.<br>
+      Mic input and file upload are free — upgrade for the full experience.</p>
+      <div class="trial-badge">🎁 7-Day Free Trial — No Credit Card Required</div>
+      <div class="gate-actions">
+        <a id="btn-upgrade" href="https://deltacraft.lemonsqueezy.com/checkout/buy/2c501da0-4705-458c-89a2-d724041c2719" target="_blank" rel="noopener">
+          ⚡ Upgrade to Pro — $9/mo
+        </a>
+        <button id="btn-activate">🔑 Enter License Key</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="scene-btns">
+        <button class="scene-btn active" data-scene="sphere">🌐 Sphere</button>
+        <button class="scene-btn" data-scene="bars">📊 Bar Graph</button>
+        <button class="scene-btn" data-scene="particles">✨ Particles</button>
+      </div>
+      <div class="input-btns">
+        <button class="input-btn" id="btn-mic">🎤 Use Microphone</button>
+        <button class="input-btn" id="btn-file">📁 Upload Audio File</button>
+        <input type="file" id="file-input" accept="audio/*">
+      </div>
+      <div id="status">← Choose an input source to start</div>
+
+      <!-- 録画セクション -->
+      <div class="record-wrap">
+        <div class="record-label">⬇ Video Export</div>
+        <button id="btn-record" disabled>⏺ Start Recording 🔒</button>
+        <div id="record-hint">Pro feature — upgrade to export video</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- License Key Modal -->
+  <div id="license-modal">
+    <div class="modal-box">
+      <h3>🔑 Activate Pro License</h3>
+      <p>Enter the license key from your Lemon Squeezy purchase confirmation email.</p>
+      <input type="text" id="license-input" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" spellcheck="false" autocomplete="off">
+      <div id="license-error"></div>
+      <div class="modal-actions">
+        <button id="btn-verify">Verify &amp; Activate</button>
+        <button id="btn-close-modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- スクロール用スペーサー: 100vh分スクロールすると情報セクションへ -->
+  <div id="page-spacer"></div>
+
+  <!-- ===== Product Description ===== -->
+  <section class="info-section" id="product">
+    <h2>About 3D Audio Visualizer Pro</h2>
+    <p>
+      <strong style="color:#e2d9f3;">3D Audio Visualizer Pro</strong> is a browser-based app that
+      transforms any audio into stunning real-time 3D visuals powered by WebGL and Three.js.
+      Connect a microphone or upload a local audio file and watch your music come to life.
+    </p>
+    <ul>
+      <li>🌐 <strong>3D Sphere</strong> — a wireframe sphere that pulses and rotates to the beat</li>
+      <li>📊 <strong>Bar Graph</strong> — classic frequency bars rendered in 3D space</li>
+      <li>✨ <strong>Particles</strong> — hundreds of particles that react to audio energy in real time</li>
+      <li>🎤 Live microphone input support (Free)</li>
+      <li>📁 Upload and visualize local audio files — MP3, WAV, OGG and more (Free)</li>
+      <li>🎬 Record and export your visualizations as video (Pro)</li>
+      <li>🚫 No watermark (Pro)</li>
+    </ul>
+    <a href="https://deltacraft.lemonsqueezy.com/checkout/buy/2c501da0-4705-458c-89a2-d724041c2719" class="cta-btn" target="_blank" rel="noopener">⚡ Start Free Trial</a>
+  </section>
+
+  <!-- ===== Pricing ===== -->
+  <section class="info-section" id="pricing">
+    <h2>Pricing</h2>
+    <p>Start with a <strong style="color:#a78bfa;">7-day free trial</strong> — no credit card required during the trial period.</p>
+    <div class="trial-badge">🎁 7-Day Free Trial Included</div>
+    <div class="pricing-grid">
+      <div class="plan-card">
+        <div class="plan-name">Free</div>
+        <div class="plan-price">$0</div>
+        <div class="plan-period">forever</div>
+        <div class="plan-note">Mic &amp; file input · 3 scenes · watermark</div>
+      </div>
+      <div class="plan-card featured">
+        <div class="plan-name">Pro</div>
+        <div class="plan-price">$9</div>
+        <div class="plan-period">per month</div>
+        <div class="plan-note">All features · no watermark · cancel anytime</div>
+      </div>
+    </div>
+    <p style="margin-top:16px;font-size:13px;color:#555;">
+      Pro includes full access to all 3 visualizer scenes, file upload, video export, and future feature updates.
+      Subscriptions renew automatically and can be cancelled at any time.
+    </p>
+    <a href="https://deltacraft.lemonsqueezy.com/checkout/buy/2c501da0-4705-458c-89a2-d724041c2719" class="cta-btn" target="_blank" rel="noopener">⚡ Start Free Trial</a>
+  </section>
+
+  <!-- ===== Refund & Cancellation Policy ===== -->
+  <section class="info-section" id="refund">
+    <h2>Refund &amp; Cancellation Policy</h2>
+    <ul>
+      <li>You may <strong>cancel your subscription at any time</strong>. Cancellation takes effect at the end of the current billing period; no further charges will be made after that date.</li>
+      <li>For monthly subscriptions, refunds are available within <strong>14 days</strong> of the initial charge if the app does not function as described.</li>
+      <li>To request a refund or cancellation, contact us at <a href="/cdn-cgi/l/email-protection#0d7d7c6668627e667a3a3e4d7d7f62796263236068"><span class="__cf_email__" data-cfemail="ee9e9f858b819d8599d9ddae9e9c819a8180c0838b">[email&#160;protected]</span></a> with your order details.</li>
+      <li>Approved refunds are processed within 5–10 business days depending on your payment provider.</li>
+    </ul>
+  </section>
+
+  <!-- ===== Contact ===== -->
+  <section class="info-section" id="contact">
+    <h2>Contact</h2>
+    <p>For support, billing inquiries, refund requests, or general feedback:</p>
+    <p style="margin-top:14px;font-size:15px;">
+      📧 <a href="/cdn-cgi/l/email-protection#3c4c4d5759534f574b0b0f7c4c4e53485352125159"><span class="__cf_email__" data-cfemail="7404051f111b071f0343473404061b001b1a5a1911">[email&#160;protected]</span></a>
+    </p>
+    <p style="margin-top:8px;font-size:13px;color:#555;">We typically respond within 1–2 business days.</p>
+  </section>
+
+  <!-- ===== Footer ===== -->
+  <footer class="site-footer">
+    <span>© 2026 3D Audio Visualizer Pro. All rights reserved.</span>
+    <nav class="footer-links">
+      <a href="https://eiyo3.github.io/3d-audio-visualizer-privacy/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a>
+      <a href="https://eiyo3.github.io/3d-audio-visualizer-privacy/legal.html" target="_blank" rel="noopener">Specified Commercial Transactions</a>
+      <a href="/cdn-cgi/l/email-protection#097978626c667a627e3e3a49797b667d666727646c">Contact</a>
+    </nav>
+  </footer>
+
+  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ===== Pro State =====
+    const STORAGE_KEY = 'av_pro_license';
+    let isPro = false;
+
+    function activatePro() {
+      isPro = true;
+      // UI更新
+      document.getElementById('pro-badge').style.display = 'inline-block';
+      document.getElementById('watermark').style.display = 'none';
+      document.getElementById('pro-gate').style.display = 'none';
+      document.getElementById('btn-record').textContent = '⏺ Start Recording';
+      if (analyser) {
+        document.getElementById('btn-record').disabled = false;
+        document.getElementById('record-hint').textContent = 'Press Start Recording to capture video';
+      }
+    }
+
+    function checkStoredLicense() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        // 保存済みキーがあれば再検証せずに即アクティベート（オフライン対応）
+        activatePro();
+      }
+    }
+
+    // ===== License Modal =====
+    const modal = document.getElementById('license-modal');
+    const licenseInput = document.getElementById('license-input');
+    const licenseError = document.getElementById('license-error');
+    const btnVerify = document.getElementById('btn-verify');
+
+    document.getElementById('btn-activate').addEventListener('click', () => {
+      modal.classList.add('open');
+      licenseInput.focus();
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      modal.classList.remove('open');
+      licenseError.textContent = '';
+      licenseInput.value = '';
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('open');
+        licenseError.textContent = '';
+        licenseInput.value = '';
+      }
+    });
+
+    btnVerify.addEventListener('click', verifyLicense);
+    licenseInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyLicense();
+    });
+
+    async function verifyLicense() {
+      const key = licenseInput.value.trim();
+      if (!key) {
+        licenseError.textContent = 'Please enter a license key.';
+        return;
+      }
+
+      btnVerify.disabled = true;
+      btnVerify.textContent = 'Verifying...';
+      licenseError.textContent = '';
+
+      try {
+        const res = await fetch('https://api.lemonsqueezy.com/v1/licenses/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ license_key: key })
+        });
+
+        const data = await res.json();
+
+        if (data.valid) {
+          localStorage.setItem(STORAGE_KEY, key);
+          modal.classList.remove('open');
+          activatePro();
+        } else {
+          licenseError.textContent = '❌ Invalid or expired license key. Please check and try again.';
+        }
+      } catch (err) {
+        licenseError.textContent = '⚠️ Network error. Please check your connection and try again.';
+      } finally {
+        btnVerify.disabled = false;
+        btnVerify.textContent = 'Verify & Activate';
+      }
+    }
+
+    // ===== Audio & Scene =====
+    let currentScene = 'sphere';
+    let analyser = null;
+    let audioCtx = null;
+    let animFrameId = null;
+    let demoTime = 0; // demo animation clock
+
+    // デモ用: analyser がない場合に疑似波形データを生成
+    function getFrequencyData(dataArray) {
+      if (analyser) {
+        analyser.getByteFrequencyData(dataArray);
+      } else {
+        demoTime += 0.042;
+        const len = dataArray.length;
+        // ビート感のある疑似データ: 鋭いアタック + 減衰
+        const beatPhase = Math.sin(demoTime * 2.8);
+        const beat = Math.max(0, beatPhase) ** 2.5;
+        for (let i = 0; i < len; i++) {
+          const fp   = i / len;
+          const bass = beat * Math.pow(1 - fp, 1.5) * 0.95;
+          const mid  = (Math.sin(demoTime * 3.1 + i * 0.22) * 0.5 + 0.5) * (1 - fp * 0.5) * 0.55;
+          const hi   = (Math.sin(demoTime * 7.0 + i * 0.6)  * 0.5 + 0.5) * fp * 0.35;
+          dataArray[i] = Math.min(255, Math.floor((bass + mid + hi) * 210 + 12));
+        }
+      }
+    }
+
+    // 録画関連
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+
+    const canvas = document.getElementById('av-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // キャンバスサイズ: 幅=画面幅、高さ=画面高さの60%
+    const cvW = () => window.innerWidth;
+    const cvH = () => Math.round(window.innerHeight * 0.6);
+    renderer.setSize(cvW(), cvH());
+
+    let currentCamera = null;
+    window.addEventListener('resize', () => {
+      renderer.setSize(cvW(), cvH());
+      if (currentCamera) {
+        currentCamera.aspect = cvW() / cvH();
+        currentCamera.updateProjectionMatrix();
+      }
+    });
+
+    const btnRecord = document.getElementById('btn-record');
+    const recordHint = document.getElementById('record-hint');
+
+    function startRealAudio() {
+      // オーバーレイを非表示、マイクボタンをアクティブ色に
+      document.getElementById('canvas-overlay').classList.add('hidden');
+      document.getElementById('btn-mic').classList.add('active-source');
+      document.getElementById('status').textContent = '▶ Visualizing...';
+      if (isPro) {
+        btnRecord.disabled = false;
+        recordHint.textContent = 'Press Start Recording to capture video';
+      }
+      loadScene(currentScene);
+    }
+
+    function initAudio(stream) {
+      if (audioCtx) audioCtx.close();
+      audioCtx = new AudioContext();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      const source = audioCtx.createMediaStreamSource(stream);
+      source.connect(analyser);
+      startRealAudio();
+    }
+
+    function initAudioFromElement(audioEl) {
+      if (audioCtx) audioCtx.close();
+      audioCtx = new AudioContext();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      const source = audioCtx.createMediaElementSource(audioEl);
+      source.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      audioEl.play();
+      startRealAudio();
+    }
+
+    // 録画開始・停止
+    btnRecord.addEventListener('click', () => {
+      if (!isPro) return;
+      if (!isRecording) {
+        startRecording();
+      } else {
+        stopRecording();
+      }
+    });
+
+    function startRecording() {
+      recordedChunks = [];
+      const stream = canvas.captureStream(30);
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : MediaRecorder.isTypeSupported('video/webm')
+        ? 'video/webm'
+        : 'video/mp4';
+
+      mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        a.download = `3d-visualizer-${Date.now()}.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        recordHint.textContent = '✅ Download started!';
+        setTimeout(() => {
+          recordHint.textContent = 'Press Start Recording to capture again';
+        }, 3000);
+      };
+
+      mediaRecorder.start(100);
+      isRecording = true;
+      btnRecord.textContent = '⏹ Stop & Download';
+      btnRecord.classList.add('recording');
+      recordHint.textContent = '🔴 Recording... Press stop when done';
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+      btnRecord.textContent = '⏺ Start Recording';
+      btnRecord.classList.remove('recording');
+    }
+
+    // マイク入力（Free/Pro共通）
+    document.getElementById('btn-mic').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        document.getElementById('status').textContent = 'Connecting microphone...';
+        initAudio(stream);
+      } catch(e) {
+        document.getElementById('status').textContent = 'Microphone access denied.';
+      }
+    });
+
+    // ファイル入力（Free/Pro共通）
+    document.getElementById('btn-file').addEventListener('click', () => {
+      document.getElementById('file-input').click();
+    });
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const audio = new Audio(url);
+      document.getElementById('status').textContent = 'Loading file...';
+      initAudioFromElement(audio);
+    });
+
+    // シーン切り替え
+    document.querySelectorAll('.scene-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scene-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentScene = btn.dataset.scene;
+        loadScene(currentScene);
+      });
+    });
+
+    function loadScene(scene) {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      const threeScene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(75, cvW() / cvH(), 0.1, 1000);
+      camera.position.z = 2.6; // 各シーンで上書き可
+      currentCamera = camera;
+      const binCount = analyser ? analyser.frequencyBinCount : 128;
+      const dataArray = new Uint8Array(binCount);
+
+      if (scene === 'sphere') {
+        // 球体が収まるようカメラを遠ざける
+        camera.position.z = 3.8;
+
+        // 高解像度球体（頂点変形のため細かいメッシュ）
+        const segments = 48;
+        const geo = new THREE.SphereGeometry(1, segments, segments);
+        const posAttr  = geo.attributes.position;
+        const origPos  = new Float32Array(posAttr.array); // 元の頂点座標を保存
+        const vCount   = posAttr.count;
+
+        // 頂点ごとのランダムシード（スパイクのばらつき用）
+        const vNoise = new Float32Array(vCount);
+        for (let i = 0; i < vCount; i++) vNoise[i] = Math.random();
+
+        // 頂点カラー属性を追加
+        const colArr = new Float32Array(vCount * 3);
+        geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+
+        const mat = new THREE.MeshBasicMaterial({ vertexColors: true, wireframe: true });
+        const sphere = new THREE.Mesh(geo, mat);
+        threeScene.add(sphere);
+
+        // グローレイヤー: 背面に半透明な大きめ球を3層重ねる
+        const glowLayers = [];
+        const glowBaseColors = [0x7c3aed, 0xc084fc, 0xf97316];
+        for (let g = 0; g < 3; g++) {
+          const gGeo = new THREE.SphereGeometry(1.08 + g * 0.2, 28, 28);
+          const gMat = new THREE.MeshBasicMaterial({
+            color: glowBaseColors[g],
+            transparent: true,
+            opacity: 0.055 - g * 0.012,
+            side: THREE.BackSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          const gMesh = new THREE.Mesh(gGeo, gMat);
+          threeScene.add(gMesh);
+          glowLayers.push({ mesh: gMesh, mat: gMat });
+        }
+
+        const colorObj = new THREE.Color();
+        const colorAttr = geo.attributes.color;
+        let sTime = 0;
+
+        (function animate() {
+          animFrameId = requestAnimationFrame(animate);
+          getFrequencyData(dataArray);
+          sTime += 0.012;
+
+          const avg     = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+          const avgNorm = avg / 255;
+          // 低域(0〜15%)を「バス」として取り出す
+          const bassEnd = Math.max(1, Math.floor(dataArray.length * 0.15));
+          let bassSum = 0;
+          for (let b = 0; b < bassEnd; b++) bassSum += dataArray[b];
+          const bassNorm = bassSum / (bassEnd * 255);
+
+          // √カーブで小さい値を持ち上げる（感度ブースト）
+          const avgBoosted  = Math.pow(avgNorm,  0.5);
+          const bassBoosted = Math.pow(bassNorm, 0.5);
+
+          // 頂点ごとに変形 + 色更新
+          for (let i = 0; i < vCount; i++) {
+            const ox = origPos[i * 3], oy = origPos[i * 3 + 1], oz = origPos[i * 3 + 2];
+            const rLen = Math.sqrt(ox*ox + oy*oy + oz*oz) || 1;
+            const nx = ox/rLen, ny = oy/rLen, nz = oz/rLen;
+
+            // ★ 緯度依存を廃止 → 頂点ごとのランダムシードで周波数ビンを割り当て
+            // vNoise[i] は [0,1] の乱数なので、各頂点が球面全体に均等に散らばる
+            const binIdx  = Math.floor(vNoise[i] * (dataArray.length - 1));
+            const fBoosted = Math.pow(dataArray[binIdx] / 255, 0.55);
+
+            // ① 全体うねり: 平均音量で球全体が有機的に膨らむ
+            const swell = avgBoosted
+              * (0.5 + 0.5 * Math.sin(sTime * 1.8 + vNoise[i] * Math.PI * 2))
+              * 0.7;
+
+            // ② 周波数スパイク: 各頂点がランダムな周波数帯に反応
+            const spike = fBoosted
+              * (0.4 + 0.6 * Math.sin(sTime * 3.5 + vNoise[i] * Math.PI * 4))
+              * 0.5;
+
+            const disp = swell + spike + bassBoosted * 0.08;
+
+            posAttr.setXYZ(i, ox + nx*disp, oy + ny*disp, oz + nz*disp);
+
+            // 色: 各頂点の周波数エネルギーで色相を決定
+            const hue = 0.75 - fBoosted * 0.75;
+            const lum = 0.3 + fBoosted * 0.35 + avgBoosted * 0.2;
+            colorObj.setHSL(hue, 1.0, Math.min(lum, 0.88));
+            colorAttr.setXYZ(i, colorObj.r, colorObj.g, colorObj.b);
+          }
+          posAttr.needsUpdate   = true;
+          colorAttr.needsUpdate = true;
+
+          sphere.rotation.x += 0.004;
+          sphere.rotation.y += 0.007;
+
+          // グロー: バス音量に応じてスケール・輝度を変化（スケールを抑えてはみ出し防止）
+          glowLayers.forEach(({ mesh, mat: gMat }, g) => {
+            const sc = 1.0 + bassBoosted * 0.3 + avgBoosted * 0.15;
+            mesh.scale.set(sc, sc, sc);
+            colorObj.setHSL(0.75 - avgBoosted * 0.65, 1.0, 0.55);
+            gMat.color.copy(colorObj);
+            gMat.opacity = (0.055 - g * 0.012) * (0.4 + bassBoosted * 1.6);
+          });
+
+          renderer.render(threeScene, camera);
+        })();
+
+      } else if (scene === 'bars') {
+        camera.position.z = 4.5; // バーが ±2.5 に収まるよう距離調整（半高 3.45 > 2.5）
+        if (analyser) analyser.fftSize = 64;
+        const barData = new Uint8Array(analyser ? analyser.frequencyBinCount : 32);
+        const bars = [];
+        for (let i = 0; i < 32; i++) {
+          const geo = new THREE.BoxGeometry(0.08, 1, 0.08);
+          const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 32, 1, 0.5) });
+          const bar = new THREE.Mesh(geo, mat);
+          bar.position.x = (i - 16) * 0.12;
+          threeScene.add(bar);
+          bars.push(bar);
+        }
+        (function animate() {
+          animFrameId = requestAnimationFrame(animate);
+          getFrequencyData(barData);
+          bars.forEach((bar, i) => {
+            const scale = 1 + (barData[i] / 255) * 4;
+            bar.scale.y = scale;
+            // 下端を y=-2.5 に固定して中央基準で上方向に伸ばす（最大 top=+2.5）
+            bar.position.y = scale / 2 - 2.5;
+          });
+          renderer.render(threeScene, camera);
+        })();
+
+      } else if (scene === 'particles') {
+        camera.position.z = 4.5; // 粒子が ±2 の範囲内に収まるよう距離調整（半高 3.45 > 2.0）
+        if (analyser) analyser.fftSize = 256;
+        const count = 500;
+        const positions = new Float32Array(count * 3);
+        const velocities = [];
+        for (let i = 0; i < count; i++) {
+          positions[i * 3]     = (Math.random() - 0.5) * 4;
+          positions[i * 3 + 1] = (Math.random() - 0.5) * 4;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 4;
+          velocities.push({
+            x: (Math.random() - 0.5) * 0.02,
+            y: (Math.random() - 0.5) * 0.02,
+            z: (Math.random() - 0.5) * 0.02
+          });
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        // 丸いパーティクル用テクスチャをCanvasで生成
+        const canvas2d = document.createElement('canvas');
+        canvas2d.width = 64; canvas2d.height = 64;
+        const ctx2d = canvas2d.getContext('2d');
+        const grad = ctx2d.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx2d.fillStyle = grad;
+        ctx2d.fillRect(0, 0, 64, 64);
+        const sprite = new THREE.CanvasTexture(canvas2d);
+        const mat = new THREE.PointsMaterial({ size: 0.18, color: 0x00ffff, map: sprite, transparent: true, depthWrite: false, sizeAttenuation: true });
+        const pts = new THREE.Points(geo, mat);
+        threeScene.add(pts);
+        (function animate() {
+          animFrameId = requestAnimationFrame(animate);
+          getFrequencyData(dataArray);
+          const avg = dataArray.reduce((a, b) => a + b) / dataArray.length;
+          const speed = 1 + avg / 30;
+          for (let i = 0; i < count; i++) {
+            positions[i * 3]     += velocities[i].x * speed;
+            positions[i * 3 + 1] += velocities[i].y * speed;
+            positions[i * 3 + 2] += velocities[i].z * speed;
+            if (Math.abs(positions[i * 3])     > 2) velocities[i].x *= -1;
+            if (Math.abs(positions[i * 3 + 1]) > 2) velocities[i].y *= -1;
+            if (Math.abs(positions[i * 3 + 2]) > 2) velocities[i].z *= -1;
+          }
+          geo.attributes.position.needsUpdate = true;
+          const hue = (avg / 255) * 0.7 + 0.15;
+          mat.color.setHSL(hue, 1, 0.6);
+          mat.size = 0.12 + (avg / 255) * 0.18;
+          renderer.render(threeScene, camera);
+        })();
+      }
+    }
+
+    checkStoredLicense();
+
+    // ページ読み込み直後にデモアニメーションを開始（音なし・疑似データで動かす）
+    loadScene(currentScene);
+  </script>
+</body>
+</html>
